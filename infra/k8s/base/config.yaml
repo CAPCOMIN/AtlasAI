@@ -1,0 +1,136 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: atlas-platform-config
+  namespace: atlas-system
+data:
+  ATLAS_PUBLIC_DOMAIN: atlas.example.com
+  ATLAS_CONSOLE_ORIGIN: https://atlas.example.com
+  ATLAS_CLUSTER_MODE: k3s-single-server
+  ATLAS_OVERLAY_REQUIRED: "true"
+  ATLAS_ALERT_CHANNELS: feishu,email,webhook
+  ATLAS_NATS_URL: nats://nats.atlas-system.svc.cluster.local:4222
+  ATLAS_POSTGRES_HOST: postgres.atlas-system.svc.cluster.local
+  ATLAS_POSTGRES_DB: atlas
+  ATLAS_VICTORIA_URL: http://victoriametrics.atlas-system.svc.cluster.local:8428
+  AUTHELIA_SESSION_DOMAIN: atlas.example.com
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: atlas-system
+data:
+  alertmanager.yml: |
+    route:
+      receiver: atlas-notify-bridge
+      group_by: ['alertname', 'cluster', 'severity']
+      repeat_interval: 30m
+    receivers:
+      - name: atlas-notify-bridge
+        webhook_configs:
+          - url: http://atlas-api.atlas-system.svc.cluster.local:8787/api/notify/alertmanager
+            send_resolved: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vmalert-rules
+  namespace: atlas-system
+data:
+  atlas-rules.yml: |
+    groups:
+      - name: atlas-platform
+        interval: 30s
+        rules:
+          - alert: AtlasNodeHighCPU
+            expr: avg_over_time(node_load1[5m]) > 1.8
+            for: 2m
+            labels:
+              severity: P3
+            annotations:
+              summary: Node CPU saturation approaching Atlas watch threshold.
+          - alert: AtlasControlPlaneDown
+            expr: up{job="atlas-api"} == 0
+            for: 1m
+            labels:
+              severity: P1
+            annotations:
+              summary: Atlas control plane API is unreachable.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authelia-config
+  namespace: atlas-system
+data:
+  configuration.yml: |
+    theme: dark
+    default_redirection_url: https://atlas.example.com
+    server:
+      address: tcp://0.0.0.0:9091
+    log:
+      level: info
+    totp:
+      issuer: AtlasAI
+    authentication_backend:
+      file:
+        path: /config/users_database.yml
+    access_control:
+      default_policy: deny
+      rules:
+        - domain: atlas.example.com
+          policy: two_factor
+    session:
+      name: atlas_session
+      secret: ${AUTHELIA_SESSION_SECRET}
+      expiration: 1h
+      inactivity: 10m
+      cookies:
+        - domain: atlas.example.com
+          authelia_url: https://auth.atlas.example.com
+    storage:
+      local:
+        path: /config/db.sqlite3
+    notifier:
+      filesystem:
+        filename: /config/notification.txt
+  users_database.yml: |
+    users:
+      atlas-admin:
+        displayname: Atlas Admin
+        password: "$argon2id$v=19$m=65536,t=3,p=4$replace$replace"
+        email: admin@example.com
+        groups:
+          - admins
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: step-ca-config
+  namespace: atlas-system
+data:
+  ca.json: |
+    {
+      "root": "/home/step/certs/root_ca.crt",
+      "crt": "/home/step/certs/intermediate_ca.crt",
+      "key": "/home/step/secrets/intermediate_ca_key",
+      "address": ":9000",
+      "dnsNames": ["step-ca.atlas-system.svc.cluster.local", "step-ca"],
+      "logger": {"format": "text"},
+      "db": {"type": "badgerv2", "dataSource": "/home/step/db"},
+      "authority": {
+        "provisioners": [
+          {
+            "type": "JWK",
+            "name": "atlas-admin",
+            "key": {
+              "use": "sig",
+              "kty": "EC",
+              "kid": "atlas-admin"
+            },
+            "encryptedKey": "replace-me"
+          }
+        ]
+      }
+    }

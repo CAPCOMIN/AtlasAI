@@ -1,0 +1,160 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-api
+  namespace: atlas-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: atlas-api
+  template:
+    metadata:
+      labels:
+        app: atlas-api
+    spec:
+      nodeSelector:
+        tier: control
+      containers:
+        - name: atlas-api
+          image: ghcr.io/atlasai/api:0.1.0
+          envFrom:
+            - configMapRef:
+                name: atlas-platform-config
+            - secretRef:
+                name: atlas-secrets
+          ports:
+            - containerPort: 8787
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8787
+          resources:
+            requests:
+              cpu: 100m
+              memory: 196Mi
+            limits:
+              cpu: 400m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlas-api
+  namespace: atlas-system
+spec:
+  selector:
+    app: atlas-api
+  ports:
+    - port: 8787
+      targetPort: 8787
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-console
+  namespace: atlas-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: atlas-console
+  template:
+    metadata:
+      labels:
+        app: atlas-console
+    spec:
+      nodeSelector:
+        tier: control
+      containers:
+        - name: atlas-console
+          image: ghcr.io/atlasai/console:0.1.0
+          envFrom:
+            - configMapRef:
+                name: atlas-platform-config
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 200m
+              memory: 192Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlas-console
+  namespace: atlas-system
+spec:
+  selector:
+    app: atlas-console
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: atlas-console
+  namespace: atlas-system
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: atlas-system-authelia@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: atlas.example.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: atlas-api
+                port:
+                  number: 8787
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: atlas-console
+                port:
+                  number: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authelia
+  namespace: atlas-system
+spec:
+  forwardAuth:
+    address: http://authelia.atlas-system.svc.cluster.local:9091/api/authz/forward-auth
+    trustForwardHeader: true
+    authResponseHeaders:
+      - Remote-User
+      - Remote-Groups
+      - Remote-Name
+      - Remote-Email
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: authelia
+  namespace: atlas-system
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: auth.atlas.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: authelia
+                port:
+                  number: 9091

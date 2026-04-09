@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-edge-probe
+  namespace: atlas-runtime
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: atlas-edge-probe
+  template:
+    metadata:
+      labels:
+        app: atlas-edge-probe
+    spec:
+      nodeSelector:
+        edge: "true"
+      tolerations:
+        - key: edge
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+      containers:
+        - name: probe
+          image: curlimages/curl:8.12.1
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                date;
+                curl -fsS http://atlas-api.atlas-system.svc.cluster.local:8787/healthz || true;
+                sleep 30;
+              done
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 50m
+              memory: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-tiny-model
+  namespace: atlas-runtime
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: atlas-tiny-model
+  template:
+    metadata:
+      labels:
+        app: atlas-tiny-model
+    spec:
+      nodeSelector:
+        edge: "true"
+      tolerations:
+        - key: edge
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+      containers:
+        - name: tiny-model
+          image: ghcr.io/atlasai/models/bge-small:0.1.0
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              cpu: 1
+              memory: 1Gi

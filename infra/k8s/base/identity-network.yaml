@@ -1,0 +1,265 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: authelia
+  namespace: atlas-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: authelia
+  template:
+    metadata:
+      labels:
+        app: authelia
+    spec:
+      nodeSelector:
+        tier: control
+      containers:
+        - name: authelia
+          image: authelia/authelia:4.39
+          ports:
+            - containerPort: 9091
+          env:
+            - name: AUTHELIA_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: atlas-secrets
+                  key: AUTHELIA_JWT_SECRET
+            - name: AUTHELIA_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: atlas-secrets
+                  key: AUTHELIA_SESSION_SECRET
+            - name: AUTHELIA_STORAGE_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: atlas-secrets
+                  key: AUTHELIA_STORAGE_KEY
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: authelia-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authelia
+  namespace: atlas-system
+spec:
+  selector:
+    app: authelia
+  ports:
+    - port: 9091
+      targetPort: 9091
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: step-ca
+  namespace: atlas-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: step-ca
+  template:
+    metadata:
+      labels:
+        app: step-ca
+    spec:
+      nodeSelector:
+        tier: control
+      containers:
+        - name: step-ca
+          image: smallstep/step-ca:0.28.2
+          args:
+            - "/home/step/config/ca.json"
+            - "--password-file=/home/step/secrets/password"
+          ports:
+            - containerPort: 9000
+          volumeMounts:
+            - name: config
+              mountPath: /home/step/config
+            - name: secrets
+              mountPath: /home/step/secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: step-ca-config
+        - name: secrets
+          secret:
+            secretName: atlas-secrets
+            items:
+              - key: STEP_CA_PASSWORD
+                path: password
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: step-ca
+  namespace: atlas-system
+spec:
+  selector:
+    app: step-ca
+  ports:
+    - port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: netbird-management
+  namespace: atlas-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: netbird-management
+  template:
+    metadata:
+      labels:
+        app: netbird-management
+    spec:
+      nodeSelector:
+        tier: control
+      containers:
+        - name: netbird-management
+          image: netbirdio/management:0.36.6
+          envFrom:
+            - secretRef:
+                name: atlas-secrets
+          env:
+            - name: NETBIRD_MGMT_API_PORT
+              value: "33073"
+            - name: NETBIRD_SIGNAL_ADDRESS
+              value: netbird-signal.atlas-system.svc.cluster.local:10000
+            - name: NETBIRD_STORE_ENGINE
+              value: postgres
+          ports:
+            - containerPort: 33073
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: 300m
+              memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: netbird-management
+  namespace: atlas-system
+spec:
+  selector:
+    app: netbird-management
+  ports:
+    - port: 33073
+      targetPort: 33073
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: netbird-signal
+  namespace: atlas-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: netbird-signal
+  template:
+    metadata:
+      labels:
+        app: netbird-signal
+    spec:
+      nodeSelector:
+        tier: control
+      containers:
+        - name: netbird-signal
+          image: netbirdio/signal:0.36.6
+          ports:
+            - containerPort: 10000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 150m
+              memory: 192Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: netbird-signal
+  namespace: atlas-system
+spec:
+  selector:
+    app: netbird-signal
+  ports:
+    - port: 10000
+      targetPort: 10000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: netbird-relay
+  namespace: atlas-runtime
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: netbird-relay
+  template:
+    metadata:
+      labels:
+        app: netbird-relay
+    spec:
+      nodeSelector:
+        edge: "true"
+      tolerations:
+        - key: edge
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+      containers:
+        - name: netbird-relay
+          image: netbirdio/relay:0.36.6
+          ports:
+            - containerPort: 33080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: netbird-relay
+  namespace: atlas-runtime
+spec:
+  selector:
+    app: netbird-relay
+  ports:
+    - port: 33080
+      targetPort: 33080
