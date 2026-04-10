@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AtlasAI Login</title>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="/static/styles.css?v={{ASSET_VERSION}}" />
+  </head>
+  <body class="login-body">
+    <div class="page-noise"></div>
+    <div class="login-shell">
+      <section class="login-hero">
+        <p class="section-kicker">AtlasAI Secure Access</p>
+        <h1>登录 AtlasAI Status</h1>
+        <p class="login-copy">
+          进入 AtlasAI 的全球状态面板，实时查看关键主机、探针矩阵、历史中断与告警轨迹。
+          整体视觉采用 Azure 蓝色基底与 Apple 式玻璃层次，保证简洁、优雅与高信息量。
+        </p>
+      </section>
+
+      <section class="login-card">
+        <p class="section-kicker">Protected Console</p>
+        <h2>身份验证</h2>
+        <p class="login-copy">登录后可访问完整状态面板、历史事件与实时探针细节。</p>
+        {{ERROR_BLOCK}}
+        <form action="/login" method="post" class="login-form" autocomplete="off">
+          <label class="login-label" for="username">Username</label>
+          <input class="login-input" id="username" name="username" type="text" required autofocus />
+
+          <label class="login-label" for="password">Password</label>
+          <input class="login-input" id="password" name="password" type="password" required />
+
+          <button class="button button-primary login-submit" type="submit">进入控制台</button>
+        </form>
+        <p class="login-footnote">会话 Cookie 使用签名校验并启用失败限流，减少未授权访问风险。</p>
+      </section>
+    </div>
+  </body>
+</html>

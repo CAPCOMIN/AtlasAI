@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AtlasAI Status</title>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="/static/styles.css?v={{ASSET_VERSION}}" />
+  </head>
+  <body>
+    <div class="page-noise"></div>
+
+    <div class="app-shell" id="app-shell">
+      <header class="topbar">
+        <div class="topbar-leading">
+          <button id="sidebar-toggle-mobile" class="icon-button mobile-only" type="button" aria-label="展开侧边栏">☰</button>
+          <div class="topbar-heading">
+            <p id="topbar-kicker" class="eyebrow">Global Summary</p>
+            <div class="topbar-title-row">
+              <h1 id="topbar-title">概览</h1>
+              <div id="topbar-health-pill" class="topbar-health-pill">等待采样</div>
+            </div>
+            <p id="topbar-subtitle" class="topbar-subtitle">全局摘要与过去 60 天可用性。</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="meta-chip desktop-only">
+            <span>USER</span>
+            <strong>{{CURRENT_USER}}</strong>
+          </div>
+          <div class="meta-chip desktop-only">
+            <span>RENDERED</span>
+            <strong>{{RENDERED_AT}}</strong>
+          </div>
+          <button id="refresh-button" class="button button-chrome compact-button" type="button">刷新</button>
+          <button id="theme-toggle" class="button button-chrome compact-button" type="button">主题</button>
+          <form action="/logout" method="post">
+            <button class="button button-ghost compact-button" type="submit">退出</button>
+          </form>
+        </div>
+      </header>
+
+      <button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="关闭侧边栏"></button>
+
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-inner">
+          <div class="sidebar-header">
+            <a class="brand-link" href="/">
+              <span class="brand-mark">AI</span>
+              <span class="brand-copy">
+                <strong class="brand-name">AtlasAI Status</strong>
+                <span class="brand-sub">Infrastructure Console</span>
+              </span>
+            </a>
+            <button id="sidebar-toggle" class="icon-button desktop-only sidebar-toggle" type="button" aria-label="收起侧边栏">‹</button>
+          </div>
+
+          <section class="sidebar-status">
+            <p class="eyebrow">Global Network</p>
+            <div id="sidebar-overall" class="sidebar-overall">等待采样</div>
+            <p class="sidebar-note">你已接入AtlasAI全球网络。</p>
+          </section>
+
+          <nav class="sidebar-nav" aria-label="工作区导航">
+            <a href="#overview" class="sidebar-link" data-view="overview" title="概览">
+              <span class="sidebar-link-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none">
+                  <path d="M3.5 10.2 10 4l6.5 6.2v5.6a.7.7 0 0 1-.7.7h-3.6v-4.1H7.8v4.1H4.2a.7.7 0 0 1-.7-.7z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <span class="sidebar-link-copy">
+                <strong>概览</strong>
+                <small>Global Summary</small>
+              </span>
+            </a>
+
+            <a href="#status" class="sidebar-link" data-view="status" title="系统状态">
+              <span class="sidebar-link-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none">
+                  <path d="M4 5.2h12M4 10h12M4 14.8h7.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <circle cx="14.8" cy="14.8" r="1.7" fill="currentColor"/>
+                </svg>
+              </span>
+              <span class="sidebar-link-copy">
+                <strong>系统状态</strong>
+                <small>Service Availability</small>
+              </span>
+            </a>
+
+            <a href="#live" class="sidebar-link" data-view="live" title="实时探测">
+              <span class="sidebar-link-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none">
+                  <path d="M4 13.8 7.1 10.6l2.3 2.2 5.1-5.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M13.2 7.2H16v2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <span class="sidebar-link-copy">
+                <strong>实时探测</strong>
+                <small>Live Probes</small>
+              </span>
+            </a>
+
+            <a href="#history" class="sidebar-link" data-view="history" title="事件历史">
+              <span class="sidebar-link-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none">
+                  <path d="M10 5.1v5l3.3 1.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="10" cy="10" r="6.4" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+              </span>
+              <span class="sidebar-link-copy">
+                <strong>事件历史</strong>
+                <small>Incident Timeline</small>
+              </span>
+            </a>
+          </nav>
+
+          <section class="sidebar-footer">
+            <p class="eyebrow">Session</p>
+            <div class="sidebar-session-row">
+              <span>当前用户</span>
+              <strong>{{CURRENT_USER}}</strong>
+            </div>
+            <div class="sidebar-session-row">
+              <span>页面渲染</span>
+              <strong>{{RENDERED_AT}}</strong>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <main class="workspace-main">
+        <section class="view is-active" data-view="overview" id="view-overview">
+          <section class="panel summary-panel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Global Summary</p>
+                <h2>全局摘要</h2>
+              </div>
+              <p class="panel-meta">公网入口、关键探针、主机状态与核心结论。</p>
+            </div>
+            <p class="summary-copy">AtlasAI Status 以克制的 Azure Blue 与 Apple 玻璃层次呈现全球基础设施健康度，优先强调公网真实可用性与清晰的信息结构。</p>
+            <div id="overview-status-line" class="summary-status-line"></div>
+            <div id="overview-strip" class="metric-strip"></div>
+          </section>
+
+          <section class="panel section-panel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">System Status</p>
+                <h3>过去 60 天可用性</h3>
+              </div>
+              <p id="overview-last-updated" class="panel-meta"></p>
+            </div>
+            <div id="overview-systems" class="system-list"></div>
+          </section>
+        </section>
+
+        <section class="view" data-view="status" id="view-status" hidden>
+          <div class="workspace-grid workspace-grid-status">
+            <section class="panel section-panel">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Monitored Hosts</p>
+                  <h3>受监控主机</h3>
+                </div>
+                <p class="panel-meta">公网入口、探针通过率与主机结论。</p>
+              </div>
+              <div id="status-hosts" class="host-summary-list"></div>
+            </section>
+
+            <section class="panel section-panel">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Alert Ledger</p>
+                  <h3>最新通知</h3>
+                </div>
+                <p class="panel-meta">飞书告警与恢复记录摘要。</p>
+              </div>
+              <div id="status-alerts" class="ledger-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view="live" id="view-live" hidden>
+          <div class="workspace-grid workspace-grid-live">
+            <section class="panel section-panel">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Host Details</p>
+                  <h3>主机细节</h3>
+                </div>
+                <p class="panel-meta">资源使用、观测来源与当前健康结论。</p>
+              </div>
+              <div id="live-servers" class="server-detail-list"></div>
+            </section>
+
+            <section class="panel section-panel">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Probe Matrix</p>
+                  <h3>探针矩阵</h3>
+                </div>
+                <p class="panel-meta">公网探针延迟、返回说明与结果矩阵。</p>
+              </div>
+              <div id="live-probes" class="probe-table"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view="history" id="view-history" hidden>
+          <section class="panel strip-panel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">History</p>
+                <h3>历史摘要</h3>
+              </div>
+              <p class="panel-meta">中断、恢复与通知留痕概览。</p>
+            </div>
+            <div id="history-strip" class="metric-strip"></div>
+          </section>
+
+          <section class="panel section-panel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Incident Timeline</p>
+                <h3>中断与恢复时间线</h3>
+              </div>
+              <p class="panel-meta">按月份聚合，包含开始时间、恢复时间与处理说明。</p>
+            </div>
+            <div id="history-list" class="history-list"></div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script src="/static/app.js?v={{ASSET_VERSION}}"></script>
+  </body>
+</html>
